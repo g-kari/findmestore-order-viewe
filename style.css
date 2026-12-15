@@ -127,3 +127,62 @@ a.order-item-inner:hover .order-item-image {
   font-size: 0.8em;
   opacity: 0.8;
 }
+
+/* 一覧・検索などの商品カードに付ける購入済みタグ */
+.findme-purchased-tag {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background-color: #1e7d32;
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* 商品ページの購入状態バッジ */
+.findme-purchase-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 10px 0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font-size: 0.95em;
+  max-width: fit-content;
+}
+
+.findme-badge-bought {
+  background-color: #e6f4ea;
+  border-color: #1e7d32;
+  color: #14532d;
+}
+
+.findme-badge-bought-other {
+  background-color: #fef6e0;
+  border-color: #b58900;
+  color: #5f4700;
+}
+
+.findme-badge-none {
+  background-color: #f1f1f1;
+  color: #666;
+}
+
+.findme-badge-loading,
+.findme-badge-unknown {
+  background-color: #f8f8f8;
+  color: #888;
+}
+
+.findme-purchase-badge-label {
+  font-weight: 700;
+}
+
+.findme-purchase-badge-meta {
+  font-size: 0.85em;
+  opacity: 0.85;
+}
