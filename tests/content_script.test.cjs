@@ -256,3 +256,70 @@ test('same-order trailing slash canonicalization is accepted', async () => {
   try { await loaded(app); assert.equal(app.storage[cacheKey].products.length, 2); }
   finally { app.close(); }
 });
+
+// ---- Purchased badges (v1.2.0) ----
+const indexKey = 'findme:v2:purchased-index';
+const shirtEntry = { name: '架空テストシャツ', variants: { 111: 'サイズ: S', 222: 'サイズ: M' }, orderCount: 2, lastDate: '架空日付', lastOrderUrl: orderUrl };
+const freshIndex = (products) => ({ version: 2, builtAt: Date.now(), complete: true, products });
+const badgeText = (app) => { const badge = app.document.querySelector('.findme-purchase-badge'); return badge ? badge.textContent : ''; };
+
+test('collection cards get a purchased tag only for purchased handles', async () => {
+  const app = setup({ account: fixture('collection'), url: '/collections/synthetic', storage: { [indexKey]: freshIndex({ 'synthetic-shirt': shirtEntry }) } });
+  try {
+    await waitFor(() => app.document.querySelectorAll('.findme-purchased-tag').length === 2);
+    assert.equal(app.requests.length, 0);
+  } finally { app.close(); }
+});
+
+test('product page badge marks the purchased variant from the URL', async () => {
+  const app = setup({ account: fixture('product'), url: '/products/synthetic-shirt?variant=222', storage: { [indexKey]: freshIndex({ 'synthetic-shirt': shirtEntry }) } });
+  try {
+    await waitFor(() => badgeText(app).includes('購入済み（このバリエーション）'));
+    assert.ok(badgeText(app).includes('注文2件'));
+    assert.equal(app.requests.length, 0);
+  } finally { app.close(); }
+});
+
+test('product page badge names purchased variants when another variant is selected', async () => {
+  const app = setup({ account: fixture('product'), url: '/products/synthetic-shirt?variant=999', storage: { [indexKey]: freshIndex({ 'synthetic-shirt': shirtEntry }) } });
+  try {
+    await waitFor(() => badgeText(app).includes('購入したバリエーション: サイズ: S / サイズ: M'));
+    assert.ok(!badgeText(app).includes('このバリエーション'));
+  } finally { app.close(); }
+});
+
+test('product page without purchase history says so when the index is complete', async () => {
+  const app = setup({ account: fixture('product'), url: '/products/synthetic-new', storage: { [indexKey]: freshIndex({ 'synthetic-shirt': shirtEntry }) } });
+  try {
+    await waitFor(() => badgeText(app).includes('購入履歴なし'));
+    // Recommendation cards are badged too: mug is not in the index, shirt page itself has no card here.
+    assert.equal(app.document.querySelectorAll('.findme-purchased-tag').length, 0);
+  } finally { app.close(); }
+});
+
+test('index is built across account pages and then badges the collection', async () => {
+  const app = setup({ account: fixture('collection'), url: '/collections/synthetic', respond: async (url) => {
+    if (url === origin + '/account') return response(fixture('modern-account'), url);
+    if (url === origin + '/account?page=2') return response(fixture('modern-account-page2'), url);
+    if (url === origin + '/account/orders/fixture-order-2') return response(fixture('modern-order-2'), url);
+    return response(fixture('modern-order'), url);
+  } });
+  try {
+    await waitFor(() => app.storage[indexKey] && app.storage[indexKey].complete === true);
+    const index = app.storage[indexKey];
+    assert.deepEqual(Object.keys(index.products).sort(), ['synthetic-mug', 'synthetic-shirt']);
+    assert.equal(index.products['synthetic-shirt'].orderCount, 1);
+    assert.deepEqual(Object.keys(index.products['synthetic-shirt'].variants).sort(), ['111', '222']);
+    assert.equal(index.products['synthetic-mug'].lastDate, '架空日付2');
+    await waitFor(() => app.document.querySelectorAll('.findme-purchased-tag').length === 2);
+  } finally { app.close(); }
+});
+
+test('logged-out shop page shows no badge and saves no index', async () => {
+  const app = setup({ account: fixture('product'), url: '/products/synthetic-shirt', respond: async (url) => response('<form id="customer_login"><input name="customer[password]"></form>', url) });
+  try {
+    await waitFor(() => badgeText(app).includes('購入履歴を確認できませんでした'));
+    assert.equal(app.storage[indexKey], undefined);
+    assert.equal(app.document.querySelectorAll('.findme-purchased-tag').length, 0);
+  } finally { app.close(); }
+});

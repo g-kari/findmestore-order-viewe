@@ -4,6 +4,8 @@
 
 `findmestore.thinkr.jp/account` の注文一覧に、購入商品名・バリエーションと、注文明細に存在する場合のみ商品画像を追加する Manifest V3 拡張。Vanilla JS/CSS、ビルド不要。注文・アカウントの変更や追加APIの利用は行わない。
 
+v1.2.0 で購入済み表示を追加：注文履歴全ページから購入済み索引（`findme:v2:purchased-index`、ハンドル→variant ID/注文件数/注文日、complete フラグつき、24時間で再構築）を作り、商品ページに購入状態バッジ、一覧系ページの `h3 a[href*="/products/"]` カードに「購入済み」タグを付ける。索引の構築はショップ側ページで stale/missing のときだけ行い、注文一覧では表示した注文分を随時マージするだけ（余分なページ取得をしない）。未ログイン時は索引を作らず、商品ページに「確認できませんでした」とだけ出す。
+
 ## ファイル
 
 - `manifest.json`: バージョン、storage と既存FINDMEホストの権限。
@@ -14,6 +16,12 @@
 - `tests/browser.test.cjs`: Chromium 回帰。通信は合成レスポンスへ差し替える。
 
 ## DOM構造
+
+### ショップ側ページ（2026-12-15 実サイト調査）
+
+- FINDME STORE は Shopify ベース。商品カードはトップ・コレクション・検索・商品ページ下部のおすすめで共通：`h3 > a[href^="/products/<handle>"]`＋価格テキスト。検索結果のリンクには `?_pos=&_sid=` 等の追跡パラメータが付くのでハンドルは pathname から取る。
+- 商品ページ：`h1` が商品名。バリエーションは select で選び、選択すると URL が `?variant=<id>` に変わる。パラメータなしで開いた場合は `/products/<handle>.js` の JSON（variants 配列、先頭の available なもの）を既定バリエーションとする。
+- 注文一覧は20件/ページ、`/account?page=N`。注文明細の商品リンクは必ず `?variant=<id>` 付きなので、索引のバリエーション照合は variant ID で行う（明細の `.properties` テキストは表示用に保持）。
 
 ### 2026年10月の新画面
 

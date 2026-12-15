@@ -37,6 +37,9 @@ async function setup({ account = fixture('modern-account'), detail = fixture('mo
     if (requestUrl.pathname === '/account' || requestUrl.pathname === '/account/login') {
       return route.fulfill({ status: 200, contentType: 'text/html', body: requestUrl.pathname === '/account/login' ? '<form id="customer_login"></form>' : account });
     }
+    if (requestUrl.pathname.startsWith('/collections/') || requestUrl.pathname.startsWith('/products/')) {
+      return route.fulfill({ status: 200, contentType: 'text/html', body: account });
+    }
     if (requestUrl.pathname.startsWith('/account/orders/')) {
       requests.push(requestUrl.href);
       if (respond) return respond(route, requests.length);
@@ -253,4 +256,25 @@ test('legacy-looking recommendation table outside main cannot replace order prod
   const app = await setup({ detail: outside + fixture('legacy-order') });
   try { await loaded(app.page); assert.deepEqual(await app.page.locator('.order-item-name').allTextContents(), ['架空テストカップ']); }
   finally { await app.close(); }
+});
+
+// ---- Purchased badges (v1.2.0) ----
+const indexKey = 'findme:v2:purchased-index';
+const shirtEntry = { name: '架空テストシャツ', variants: { 111: 'サイズ: S', 222: 'サイズ: M' }, orderCount: 2, lastDate: '架空日付', lastOrderUrl: key };
+const freshIndex = (products) => ({ version: 2, builtAt: Date.now(), complete: true, products });
+
+test('collection page shows purchased tags from a fresh index without fetching', async () => {
+  const app = await setup({ account: fixture('collection'), url: '/collections/synthetic', storage: { [indexKey]: freshIndex({ 'synthetic-shirt': shirtEntry }) } });
+  try {
+    await app.page.waitForFunction(() => document.querySelectorAll('.findme-purchased-tag').length === 2);
+    assert.equal(app.requests.length, 0);
+  } finally { await app.close(); }
+});
+
+test('product page shows the purchased-variant badge', async () => {
+  const app = await setup({ account: fixture('product'), url: '/products/synthetic-shirt?variant=222', storage: { [indexKey]: freshIndex({ 'synthetic-shirt': shirtEntry }) } });
+  try {
+    await app.page.waitForFunction(() => document.querySelector('.findme-purchase-badge')?.textContent.includes('購入済み（このバリエーション）'));
+    assert.equal(app.requests.length, 0);
+  } finally { await app.close(); }
 });
