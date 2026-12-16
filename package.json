@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "jsdom": "31.0.1",
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   },
   "packageManager": "pnpm@12.25.1",
   "engines": {
